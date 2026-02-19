@@ -51,7 +51,7 @@ logger = TensorBoardLogger("tb_logs", name="hina")
 
 # Use when using early stopping
 # TODO: patience=6 is arbitrary
-early_stop_callback = EarlyStopping(monitor="val_loss", patience=6, mode="min")
+early_stop_callback = EarlyStopping(monitor="val_loss", patience=15, mode="min")
 
 checkpoint_callback = ModelCheckpoint(
     dirpath=dir,  # Directory to save checkpoints

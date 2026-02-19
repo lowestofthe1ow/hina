@@ -7,8 +7,8 @@ from torchmetrics.classification import MulticlassAccuracy
 from src.engines.hina_cnn import HINACNN
 
 MARGIN = 1.2
-LEARNING_RATE = 1e-5
-WEIGHT_DECAY = 1e-4
+LEARNING_RATE = 1e-4
+WEIGHT_DECAY = 0.01  # 5e-4
 MOMENTUM = 0.9
 FUZZY = 1e-8
 GAMMA = 0.1
@@ -125,6 +125,7 @@ class HINA(pl.LightningModule):
         return loss
 
     def configure_optimizers(self):
+        """
         optimizer = torch.optim.RMSprop(
             self.cnn.parameters(),
             lr=self.hparams.learning_rate,
@@ -132,21 +133,30 @@ class HINA(pl.LightningModule):
             momentum=self.hparams.momentum,
             eps=FUZZY,
         )
-
-        """ Enable to use AdamW optimizer
-        optimizer = torch.optim.AdamW(
-            self.cnn.parameters(),
-            lr=LEARNING_RATE,
-            weight_decay=WEIGHT_DECAY,
-            eps=FUZZY,
-        )
         """
 
+        # """ Enable to use AdamW optimizer
+        optimizer = torch.optim.AdamW(
+            self.cnn.parameters(),
+            lr=self.hparams.learning_rate,
+            weight_decay=self.hparams.weight_decay,
+            eps=FUZZY,
+        )
+        # """
+
+        """
         scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
             optimizer,
             mode="min",
             factor=0.1,
             patience=3,
+        )
+        """
+
+        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+            optimizer,
+            T_max=self.trainer.max_epochs,
+            eta_min=1e-6,  # The floor LR (don't let it hit absolute zero)
         )
 
         """ Enable to use multi-step LR
@@ -157,4 +167,12 @@ class HINA(pl.LightningModule):
         )
         """
 
-        return optimizer
+        # return optimizer
+        return {
+            "optimizer": optimizer,
+            "lr_scheduler": {
+                "scheduler": scheduler,
+                "interval": "epoch",  # Updates every epoch
+                "frequency": 1,
+            },
+        }

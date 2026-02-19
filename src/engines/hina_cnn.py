@@ -6,9 +6,31 @@ def initialize_weights(m):
     if isinstance(m, (nn.Conv2d, nn.Linear)):
         # Paper seems to have used Xavier uniform initialization
         nn.init.xavier_uniform_(m.weight)
+
         # Biases are initialized to zero
         if m.bias is not None:
             nn.init.constant_(m.bias, 0)
+
+
+class SpatialAttention(nn.Module):
+    def __init__(self, kernel_size=7):
+        super().__init__()
+
+        # CBAM suggests kernel_size=7 for large receptive fields
+        self.conv = nn.Conv2d(2, 1, kernel_size, padding=kernel_size // 2, bias=False)
+        self.sigmoid = nn.Sigmoid()
+
+    def forward(self, x):
+        # (1) MaxPool and AvgPool along the channel dimension
+        avg_out = torch.mean(x, dim=1, keepdim=True)
+        max_out, _ = torch.max(x, dim=1, keepdim=True)
+
+        # (2) Concatenate and Convolve
+        res = torch.cat([avg_out, max_out], dim=1)
+        res = self.conv(res)
+
+        # (3) Broadcast the spatial mask back to the original input
+        return x * self.sigmoid(res)
 
 
 class HINACNN(nn.Module):
@@ -61,9 +83,12 @@ class HINACNN(nn.Module):
             ),
             nn.LeakyReLU(negative_slope=0.3),
             nn.MaxPool2d(kernel_size=(2, 2), stride=(2, 2)),
-            nn.Dropout(p=0.3),  # Rate: 0.2
+            # ------------------------------------------------------------------
+            # (5.5) Spatial attention
+            SpatialAttention(kernel_size=7),
             # ------------------------------------------------------------------
             # (6) Global avg. pooling
+            nn.Dropout(p=0.3),  # Rate: 0.2
             nn.AdaptiveAvgPool2d((1, 1)),
             nn.Flatten(),
         )
