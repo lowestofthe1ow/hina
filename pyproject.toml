@@ -17,6 +17,7 @@ dependencies = [
     "torchmetrics>=1.8.2",
     "torchvision>=0.25.0",
     "tqdm>=4.67.3",
+    "umap-learn>=0.5.11",
 ]
 
 [dependency-groups]

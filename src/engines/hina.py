@@ -1,7 +1,10 @@
+import matplotlib.pyplot as plt
 import pytorch_lightning as pl
+import seaborn as sns
 import torch
 import torch.nn.functional as F
 import torchmetrics
+import umap.umap_ as umap
 from torchmetrics.classification import MulticlassAccuracy
 
 from src.engines.hina_cnn import HINACNN
@@ -12,6 +15,7 @@ WEIGHT_DECAY = 0.01  # 5e-4
 MOMENTUM = 0.9
 FUZZY = 1e-8
 GAMMA = 0.1
+RANDOM_STATE = 339
 
 
 # See https://github.com/VinhLoiIT/signet-pytorch/blob/master/model.py
@@ -41,6 +45,9 @@ class HINA(pl.LightningModule):
         self.cnn = HINACNN()
 
         self.accuracy = MulticlassAccuracy(num_classes=2, average="macro")
+
+        # Used for UMAP visualization
+        self.test_outputs = []
 
         self.save_hyperparameters()
 
@@ -122,7 +129,44 @@ class HINA(pl.LightningModule):
             logger=True,
         )
 
+        # Capture embeddings
+        self.test_outputs.append(
+            {
+                "embeddings": torch.abs(output2 - output1).detach().cpu().clone(),
+                "labels": preds.detach().cpu().clone(),
+            }
+        )
+
         return loss
+
+    def on_test_epoch_end(self):
+        all_embeddings = torch.cat([x["embeddings"] for x in self.test_outputs])
+        all_labels = torch.cat([x["labels"] for x in self.test_outputs])
+
+        # Convert to numpy for UMAP
+        embeddings_array = all_embeddings.numpy()
+        labels_array = all_labels.numpy()
+
+        mapper = umap.UMAP(n_components=2, random_state=RANDOM_STATE)
+        print(labels_array)
+        # TODO: Get embeddings somehow
+
+        reduced_embeddings = mapper.fit_transform(embeddings_array, n_jobs=1)
+
+        # Plot reduced embeddings on a scatterplot
+        print("Saving to scatterplot...")
+        plt.figure(figsize=(8, 6))
+        plt.title("UMAP output embeddings")
+        sns.scatterplot(
+            x=reduced_embeddings[:, 0],
+            y=reduced_embeddings[:, 1],
+            hue=all_labels,
+            alpha=0.8,
+            palette="viridis",
+        )
+
+        out_filename = "embeddings.png"
+        plt.savefig(out_filename)
 
     def configure_optimizers(self):
         """
