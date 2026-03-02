@@ -11,6 +11,7 @@ Directory structure should look like this:
 import argparse
 import glob
 import os
+import random
 
 import numpy as np
 import pandas as pd
@@ -26,10 +27,12 @@ TOTAL_SIGNERS = 55
 TEST_SIGNERS = 5
 VAL_SIGNERS = 5
 DEFAULT_TEST_SIZE = 5 / 55  # 5 signers for testing, 55 - 5 = 50 for training
-RANDOM_STATE = 339  # みさき
 
 
-def cedar_df(cedar_path):
+def cedar_df(cedar_path, random_state=339, val_fold=0):
+    # --------------------------------------------------------------------------
+    # (1) Read from files and generate pairs
+
     # Read from forgeries folder
     images_forged = glob.glob(os.path.join(cedar_path, "full_forg", "forgeries*.png"))
     images_forged = sorted(images_forged)
@@ -71,29 +74,55 @@ def cedar_df(cedar_path):
     # Discard temporary key (we don't need it anymore)
     cedar_df = cedar_df.drop("pair", axis=1)
 
-    # Group-shuffle train/test split
-    gss = GroupShuffleSplit(
-        n_splits=1,
-        test_size=TEST_SIGNERS / TOTAL_SIGNERS,  # Default: 5 / 55
-        random_state=RANDOM_STATE,
-    )
-    train_idx, test_idx = next(gss.split(cedar_df, groups=cedar_df["signer"]))
+    # --------------------------------------------------------------------------
+    # (2) Balance the dataset. Randomly sample 552 pairs per author.
 
-    cedar_df_train_full = cedar_df.iloc[train_idx]
-    cedar_df_test = cedar_df.iloc[test_idx]
+    # Separate the matching and non-matching rows
+    mask = cedar_df["type_first"] == cedar_df["type_second"]
+    positive = cedar_df[mask]
 
-    # Further group-shuffle split between train/validation
-    gss = GroupShuffleSplit(
-        n_splits=1,
-        test_size=VAL_SIGNERS / (TOTAL_SIGNERS - TEST_SIGNERS),  # Default: 5 / 50
-        random_state=RANDOM_STATE,
-    )
-    train_idx, valid_idx = next(
-        gss.split(cedar_df_train_full, groups=cedar_df_train_full["signer"])
+    # Sample 276 rows per signer from the non-matching rows
+    negative = (
+        cedar_df[~mask].groupby("signer").sample(n=276, random_state=random_state)
     )
 
-    cedar_df_valid = cedar_df_train_full.iloc[valid_idx]
-    cedar_df_train = cedar_df_train_full.iloc[train_idx]
+    # Combine them back
+    cedar_df = pd.concat([positive, negative]).reset_index(drop=True)
+    print(cedar_df.info())
+
+    # --------------------------------------------------------------------------
+    # (3) Perform an 11-fold split with 5 signers each.
+
+    rng = random.Random(random_state)
+    authors = cedar_df["signer"].unique()
+    authors.sort()
+    rng.shuffle(authors)
+
+    # Hold-out 11 authors for testing
+    test_fold = authors[:11]
+    cedar_df_test = cedar_df[cedar_df["signer"].isin(test_fold)]
+
+    folds = np.reshape(authors[11:], (-1, 4))
+
+    print("=" * 40)
+    print("Author folds:")
+    print("-" * 40)
+    print(folds)
+
+    print(f"Validation fold index: {val_fold}")
+    print(f"Test fold: {test_fold}")
+
+    # Validation set is one fold
+    cedar_df_valid = cedar_df[cedar_df["signer"].isin(folds[val_fold])]
+
+    # Other folds are for training
+    excluded = list(folds[val_fold]) + list(test_fold)
+    cedar_df_train = cedar_df[~cedar_df["signer"].isin(excluded)]
+
+    print(cedar_df_train["signer"].unique())
+
+    # --------------------------------------------------------------------------
+    # (4) Calculate training set mean/stdev
 
     # Calculate mean and stdev of all training set images
     PIL_images = [
@@ -115,9 +144,9 @@ def cedar_df(cedar_path):
     print("=" * 40)
     print("Processed CEDAR dataset.")
     print("-" * 40)
-    print(f"Training: {len(cedar_df_train)} images")
-    print(f"Testing: {len(cedar_df_test)} images")
-    print(f"Validation: {len(cedar_df_valid)} images")
+    print(f"Training: {len(cedar_df_train)} pairs")
+    print(f"Testing: {len(cedar_df_test)} pairs")
+    print(f"Validation: {len(cedar_df_valid)} pairs")
     print("-" * 40)
     print(f"Mean: {mean}")
     print(f"Standard deviation: {stdev}")

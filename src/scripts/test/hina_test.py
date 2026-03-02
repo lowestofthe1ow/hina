@@ -22,7 +22,7 @@ args = parser.parse_args()
 _, test_df, _, mean, stdev = cedar_df(args.cedar_path)
 
 print(f"Test dataset size: {len(test_df)}")
-
+print(f"Test fold indices: {test_df["signer"].unique()}")
 # Set up dataset and data loader
 test_dataset = CEDARDataset(test_df, TRANSFORMS_EVAL(stdev=stdev))
 test_dataloader = DataLoader(
