@@ -1,4 +1,4 @@
-"""Contains the PyTorch Dataset for CEDAR"""
+"""Contains the PyTorch Dataset for BHSig260 Bengali"""
 
 import argparse
 
@@ -13,15 +13,15 @@ from src.utils.transforms.transforms import TRANSFORMS_TRAIN
 class BHSig260BengaliDataset(Dataset):
     """BHSig260 Bengali signatures dataset"""
 
-    def __init__(self, cedar_df, transform):
+    def __init__(self, bhsig_bengali_df, transform):
         self.transform = transform
-        self.cedar_df = cedar_df
+        self.bhsig_bengali_df = bhsig_bengali_df
 
     def __len__(self):
-        return len(self.cedar_df)
+        return len(self.bhsig_bengali_df)
 
     def __getitem__(self, idx):
-        data = self.cedar_df.iloc[idx]
+        data = self.bhsig_bengali_df.iloc[idx]
         x1 = self.transform(Image.open(data.path_first).convert("L"))
         x2 = self.transform(Image.open(data.path_second).convert("L"))
 
