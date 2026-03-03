@@ -10,18 +10,18 @@ from torchvision.transforms import functional as F
 from src.utils.transforms.transforms import TRANSFORMS_TRAIN
 
 
-class CEDARDataset(Dataset):
-    """CEDAR signatures dataset"""
+class BHSig260HindiDataset(Dataset):
+    """BHSig260 Hindi signatures dataset"""
 
-    def __init__(self, cedar_df, transform):
+    def __init__(self, bhsig_hindi_df, transform):
         self.transform = transform
-        self.cedar_df = cedar_df
+        self.bhsig_hindi_df = bhsig_hindi_df
 
     def __len__(self):
-        return len(self.cedar_df)
+        return len(self.bhsig_hindi_df)
 
     def __getitem__(self, idx):
-        data = self.cedar_df.iloc[idx]
+        data = self.bhsig_hindi_df.iloc[idx]
         x1 = self.transform(Image.open(data.path_first).convert("L"))
         x2 = self.transform(Image.open(data.path_second).convert("L"))
 

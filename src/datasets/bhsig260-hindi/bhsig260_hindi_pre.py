@@ -1,11 +1,17 @@
 """
-Preprocesses CEDAR and produces a Pandas DataFrame
-Download from https://www.cedar.buffalo.edu/NIJ/data/signatures.rar
+Preprocesses BHSIG260-Hindi and produces a Pandas DataFrame
+Download from https://drive.google.com/file/d/0B29vNACcjvzVc1RfVkg5dUh2b1E/view?resourcekey=0-MUNnTzBi4h_VE0J84NDF3Q
 Directory structure should look like this:
 .
-├── full_forg/
-├── full_org/
-└── Readme.txt
+├── Hindi_pairs.txt
+├── list.forgery
+└── list.genuine
+└── 001/
+└── 002/
+...
+└── 160/
+
+NOTE: Folder 123 has encoding error. Genuine samples are mislabelled as 124
 """
 
 import argparse
@@ -23,86 +29,86 @@ from tqdm import tqdm
 
 from src.utils.transforms.transforms import TRANSFORMS_PRE
 
-TOTAL_SIGNERS = 55
-TEST_SIGNERS = 5
-VAL_SIGNERS = 5
-DEFAULT_TEST_SIZE = 5 / 55  # 5 signers for testing, 55 - 5 = 50 for training
+TOTAL_SIGNERS = 160
+TEST_SIGNERS = 32
+VAL_SIGNERS = 8
+DEFAULT_TEST_SIZE = 32 / 128  # 20 signers for testing, 100 - 20 = 80 for training
 
 
-def cedar_df(cedar_path, random_state=339, val_fold=0):
+def bhsig_hindi_df(bhsig260_hindi_path, random_state=339, val_fold=0):
     # --------------------------------------------------------------------------
     # (1) Read from files and generate pairs
 
-    # Read from forgeries folder
-    images_forged = glob.glob(os.path.join(cedar_path, "full_forg", "forgeries*.png"))
+    # Read from 001-160 folder
+    images_forged = glob.glob(os.path.join(bhsig260_hindi_path, "[0-9][0-9][0-9]", "H-S-*-F-*.tif"))
     images_forged = sorted(images_forged)
 
-    # Read from originals folder
-    images_original = glob.glob(os.path.join(cedar_path, "full_org", "original*.png"))
+    # Read from 001-160 folder
+    images_original = glob.glob(os.path.join(bhsig260_hindi_path, "[0-9][0-9][0-9]", "H-S-*-G-*.tif"))
     images_original = sorted(images_original)
 
     forged_df = pd.DataFrame({"path": images_forged, "type": "forged"})
-    forged_df["signer"] = forged_df["path"].str.extract(r"forgeries_(\d+)_").astype(int)
+    forged_df["signer"] = forged_df["path"].str.extract(r"H-S-(\d+)-").astype(int)
 
     original_df = pd.DataFrame({"path": images_original, "type": "original"})
     original_df["signer"] = (
-        original_df["path"].str.extract(r"original_(\d+)_").astype(int)
+        original_df["path"].str.extract(r"H-S-(\d+)-").astype(int)
     )
 
     # Combine into a single DataFrame
-    cedar_df = pd.concat([original_df, forged_df], axis=0)
+    bhsig_hindi_df = pd.concat([original_df, forged_df], axis=0)
 
     # Perform a self join to get all combinations of samples for each signer
-    cedar_df = pd.merge(cedar_df, cedar_df, on="signer", suffixes=("_first", "_second"))
+    bhsig_hindi_df = pd.merge(bhsig_hindi_df, bhsig_hindi_df, on="signer", suffixes=("_first", "_second"))
 
     # Drop reflexive pairs
-    cedar_df = cedar_df[cedar_df["path_first"] != cedar_df["path_second"]]
+    bhsig_hindi_df = bhsig_hindi_df[bhsig_hindi_df["path_first"] != bhsig_hindi_df["path_second"]]
 
     # Drop forged-forged pairs (unused)
-    cedar_df = cedar_df[
-        ~((cedar_df["type_first"] == "forged") & (cedar_df["type_second"] == "forged"))
+    bhsig_hindi_df = bhsig_hindi_df[
+        ~((bhsig_hindi_df["type_first"] == "forged") & (bhsig_hindi_df["type_second"] == "forged"))
     ]
 
     # Temporarily a column of tuples to serve as a unique key for each pair
-    cedar_df["pair"] = cedar_df[["path_first", "path_second"]].apply(
+    bhsig_hindi_df["pair"] = bhsig_hindi_df[["path_first", "path_second"]].apply(
         lambda row: tuple(sorted(row)), axis=1
     )
 
     # Drop symmetric-duplicate pairs
-    cedar_df = cedar_df.drop_duplicates(subset=["pair"], keep="first")
+    bhsig_hindi_df = bhsig_hindi_df.drop_duplicates(subset=["pair"], keep="first")
 
     # Discard temporary key (we don't need it anymore)
-    cedar_df = cedar_df.drop("pair", axis=1)
+    bhsig_hindi_df = bhsig_hindi_df.drop("pair", axis=1)
 
     # --------------------------------------------------------------------------
     # (2) Balance the dataset. Randomly sample 552 pairs per author.
 
     # Separate the matching and non-matching rows
-    mask = cedar_df["type_first"] == cedar_df["type_second"]
-    positive = cedar_df[mask]
+    mask = bhsig_hindi_df["type_first"] == bhsig_hindi_df["type_second"]
+    positive = bhsig_hindi_df[mask]
 
     # Sample 276 rows per signer from the non-matching rows
     negative = (
-        cedar_df[~mask].groupby("signer").sample(n=276, random_state=random_state)
+        bhsig_hindi_df[~mask].groupby("signer").sample(n=276, random_state=random_state)
     )
 
     # Combine them back
-    cedar_df = pd.concat([positive, negative]).reset_index(drop=True)
-    print(cedar_df.info())
+    bhsig_hindi_df = pd.concat([positive, negative]).reset_index(drop=True)
+    print(bhsig_hindi_df.info())
 
     # --------------------------------------------------------------------------
     # (3) Perform an 11-fold split with 5 signers each.
 
     rng = random.Random(random_state)
-    authors = cedar_df["signer"].unique()
+    authors = bhsig_hindi_df["signer"].unique()
     authors.sort()
     rng.shuffle(authors)
 
-    # Hold-out 11 authors for testing
-    test_fold = authors[:11]
-    cedar_df_test = cedar_df[cedar_df["signer"].isin(test_fold)]
+    # Hold-out 32 authors for testing
+    test_fold = authors[:32]
+    bhsig_hindi_df_test = bhsig_hindi_df[bhsig_hindi_df["signer"].isin(test_fold)]
 
-    folds = np.reshape(authors[11:], (-1, 4))
+    folds = np.reshape(authors[32:], (-1, 4))
 
     print("=" * 40)
     print("Author folds:")
@@ -113,13 +119,13 @@ def cedar_df(cedar_path, random_state=339, val_fold=0):
     print(f"Test fold: {test_fold}")
 
     # Validation set is one fold
-    cedar_df_valid = cedar_df[cedar_df["signer"].isin(folds[val_fold])]
+    bhsig_hindi_df_valid = bhsig_hindi_df[bhsig_hindi_df["signer"].isin(folds[val_fold])]
 
     # Other folds are for training
     excluded = list(folds[val_fold]) + list(test_fold)
-    cedar_df_train = cedar_df[~cedar_df["signer"].isin(excluded)]
+    bhsig_hindi_df_train = bhsig_hindi_df[~bhsig_hindi_df["signer"].isin(excluded)]
 
-    print(cedar_df_train["signer"].unique())
+    print(bhsig_hindi_df_train["signer"].unique())
 
     # --------------------------------------------------------------------------
     # (4) Calculate training set mean/stdev
@@ -128,7 +134,7 @@ def cedar_df(cedar_path, random_state=339, val_fold=0):
     PIL_images = [
         # "L" is luminance (grayscale) mode
         Image.open(path).convert("L")
-        for path in cedar_df_train["path_first"].unique()
+        for path in bhsig_hindi_df_train["path_first"].unique()
     ]
 
     # REQUIRED: Apply pre-transforms first
@@ -142,14 +148,14 @@ def cedar_df(cedar_path, random_state=339, val_fold=0):
     stdev = np.std(pixels)
 
     print("=" * 40)
-    print("Processed CEDAR dataset.")
+    print("Processed BHSIG260-Hindi dataset.")
     print("-" * 40)
-    print(f"Training: {len(cedar_df_train)} pairs")
-    print(f"Testing: {len(cedar_df_test)} pairs")
-    print(f"Validation: {len(cedar_df_valid)} pairs")
+    print(f"Training: {len(bhsig_hindi_df_train)} pairs")
+    print(f"Testing: {len(bhsig_hindi_df_test)} pairs")
+    print(f"Validation: {len(bhsig_hindi_df_valid)} pairs")
     print("-" * 40)
     print(f"Mean: {mean}")
     print(f"Standard deviation: {stdev}")
     print("=" * 40)
 
-    return cedar_df_train, cedar_df_test, cedar_df_valid, mean, stdev
+    return bhsig_hindi_df_train, bhsig_hindi_df_test, bhsig_hindi_df_valid, mean, stdev
