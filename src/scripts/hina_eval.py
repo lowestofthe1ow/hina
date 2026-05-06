@@ -10,7 +10,7 @@ from torchvision.transforms import InterpolationMode
 from src.datasets.cedar.cedar_dataset import CEDARDataset
 from src.datasets.cedar.cedar_pre import cedar_df
 from src.engines.hina import HINA
-from src.utils.transforms.transforms import TRANSFORMS_EVAL
+from src.utils.transforms import TRANSFORMS_EVAL
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--cedar-path", type=str, help="Path to CEDAR dataset folder")

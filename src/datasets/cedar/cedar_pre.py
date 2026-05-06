@@ -20,7 +20,7 @@ from PIL import Image
 from sklearn.model_selection import GroupShuffleSplit
 from tqdm import tqdm
 
-from src.utils.transforms.transforms import TRANSFORMS_PRE
+from src.utils.transforms import TRANSFORMS_PRE
 
 TOTAL_SIGNERS = 55
 TEST_SIGNERS = 5

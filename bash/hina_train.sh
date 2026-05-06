@@ -2,7 +2,7 @@
 
 source .env
 
-uv run python -m src.scripts.train.hina_train \
+uv run python -m src.scripts.hina_train \
     --cedar-path "$DATASET_PATH_CEDAR" \
     --batch-size $TRAIN_BATCH_SIZE \
     --num-workers $TRAIN_NUM_WORKERS \

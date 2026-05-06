@@ -7,7 +7,7 @@ from PIL import Image
 from torch.utils.data import Dataset
 from torchvision.transforms import functional as F
 
-from src.utils.transforms.transforms import TRANSFORMS_TRAIN
+from src.utils.transforms import TRANSFORMS_TRAIN
 
 
 class CEDARDataset(Dataset):

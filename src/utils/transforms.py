@@ -5,8 +5,8 @@ import torchvision.transforms.v2 as transforms_v2
 from PIL import Image
 from torchvision.transforms import InterpolationMode
 
-from src.utils.transforms.crop_to_bounding_box import CropToBoundingBox
-from src.utils.transforms.otsu_binarize import OtsuBinarize
+from src.utils.crop_to_bounding_box import CropToBoundingBox
+from src.utils.otsu_binarize import OtsuBinarize
 
 """
 TODO: Add a random affine transform somewhere?

@@ -14,7 +14,7 @@ from torchvision.transforms import InterpolationMode
 from src.datasets.cedar.cedar_dataset import CEDARDataset
 from src.datasets.cedar.cedar_pre import cedar_df
 from src.engines.hina import HINA
-from src.utils.transforms.transforms import TRANSFORMS_EVAL, TRANSFORMS_TRAIN
+from src.utils.transforms import TRANSFORMS_EVAL, TRANSFORMS_TRAIN
 
 # TODO: Clean up imports
 
@@ -45,19 +45,19 @@ val_dataloader = DataLoader(
 model = HINA()
 
 # Set up checkpointing and TensorBoard logging
-dir = f"checkpoints/{datetime.now().strftime("%Y-%m-%d_%H:%M:%S")}"
+dir = f"models/checkpoints/{datetime.now().strftime("%Y-%m-%d_%H-%M")}"
 os.makedirs(dir, exist_ok=True)
 logger = TensorBoardLogger("tb_logs", name="hina")
 
 # Use when using early stopping
 # TODO: patience=6 is arbitrary
-early_stop_callback = EarlyStopping(monitor="val_loss", patience=15, mode="min")
+early_stop_callback = EarlyStopping(monitor="val_loss", patience=6, mode="min")
 
 checkpoint_callback = ModelCheckpoint(
     dirpath=dir,  # Directory to save checkpoints
-    filename="hina-{epoch:02d}-{val_loss:.2f}",  # Custom filename pattern
-    monitor="val_loss",  # Metric to monitor for saving the best model
-    mode="min",  # Save when the monitored metric is minimized
+    filename="hina-{epoch:02d}-{val_acc:.2f}",  # Custom filename pattern
+    monitor="val_acc",  # Metric to monitor for saving the best model
+    mode="max",  # Save when the monitored metric is minimized
     save_top_k=3,  # Keep only the best 'k' checkpoints
 )
 
